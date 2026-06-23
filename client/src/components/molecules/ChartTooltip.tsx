@@ -36,7 +36,7 @@ export const ChartTooltip: React.FC<ChartTooltipProps> = ({ active, payload, lab
                     />
                     <span className="text-xs text-textDim">{route}:</span>
                   </div>
-                  <span className="text-xs font-bold text-text">{value}ms</span>
+                  <span className="text-xs font-bold text-text">{(value as string | number)}ms</span>
                 </div>
               );
             })}

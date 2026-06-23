@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import axios from "axios";
-import { Activity } from "lucide-react";
+import { Layers } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const Login = () => {
-  // console.log(variavelInexistente.corpo);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -25,28 +24,32 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950">
-      <div className="w-full max-w-md p-8 bg-slate-900 rounded-2xl border border-slate-800">
+    <div className="min-h-screen flex items-center justify-center bg-bg relative overflow-hidden text-text font-inter p-4">
+      {/* Background glow effect */}
+      <div className="fixed top-[-10%] right-[-10%] w-150 h-150 bg-primary rounded-full blur-[180px] pointer-events-none opacity-10 z-0" />
+      <div className="fixed bottom-[-10%] left-[-10%] w-150 h-150 bg-primary rounded-full blur-[180px] pointer-events-none opacity-5 z-0" />
+
+      <div className="w-full max-w-md p-8 bg-card border border-border rounded-3xl shadow-2xl relative z-10">
         <div className="flex flex-col items-center mb-8">
-          <div className="bg-blue-600 p-3 rounded-xl mb-4">
-            <Activity size={32} className="text-white" />
+          <div className="bg-primary p-4 rounded-2xl mb-4 shadow-xl shadow-primary/30">
+            <Layers size={32} className="text-white" />
           </div>
-          <h1 className="text-2xl font-bold italic tracking-tighter text-white">
+          <h1 className="text-3xl font-bold tracking-tighter text-text">
             SPECTRUM
           </h1>
-          <p className="text-slate-400 text-sm">
+          <p className="text-textDim text-sm mt-1.5 text-center">
             Entre na sua plataforma de monitoramento
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-textDim uppercase tracking-wider mb-2">
               E-mail
             </label>
             <input
               type="email"
-              className="w-full p-3 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 bg-bg border border-border rounded-xl text-text placeholder-textDim focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="seu@email.com"
@@ -54,35 +57,44 @@ const Login = () => {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-textDim uppercase tracking-wider mb-2">
               Senha
             </label>
             <input
               type="password"
-              className="w-full p-3 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 bg-bg border border-border rounded-xl text-text placeholder-textDim focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               required
             />
           </div>
-          {error && <p className="text-red-500 text-sm text-center">{error}</p>}
+          {error && (
+            <p className="text-red-500 text-sm text-center bg-red-500/10 py-2.5 rounded-xl border border-red-500/20">
+              {error}
+            </p>
+          )}
           <button
             type="submit"
-            className="w-full p-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-colors"
+            className="w-full py-3.5 bg-primary hover:bg-primary/95 text-white font-bold rounded-xl transition-all shadow-lg shadow-primary/20 transform active:scale-[0.98] cursor-pointer"
           >
             Acessar Plataforma
           </button>
-          <p className="text-center text-slate-500 text-sm mt-6">
+          <p className="text-center text-textDim text-sm mt-6">
             Não tem uma conta?{" "}
-            <Link to="/register" className="text-blue-500 hover:underline">
+            <Link to="/register" className="text-primary hover:underline font-semibold ml-1">
               Cadastre-se agora
+            </Link>
+          </p>
+          <p className="text-center mt-2">
+            <Link to="/forgot-password" className="text-primary hover:underline font-semibold text-sm">
+              Esqueceu a senha?
             </Link>
           </p>
         </form>
       </div>
     </div>
   );
-}
+};
 
 export default Login;

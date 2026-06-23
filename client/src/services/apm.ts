@@ -1,5 +1,13 @@
 import type { Log } from "../interfaces/DashboardMetrics";
 
+export interface Transaction {
+  timestamp: string;
+  status: number;
+  method: string;
+  route: string;
+  duration: string;
+}
+
 /**
  * Tipo para severidade de um endpoint
  */
@@ -263,66 +271,53 @@ export const getEndpointLatencyTimeSeries = (
   route: string,
   method: string,
 ): TimeSeriesData[] => {
-  const now = new Date();
-  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-
-  // Filtrar logs do endpoint específico nas últimas 24h
+  // Filtrar logs do endpoint específico (sem limite das últimas 24h do sistema)
   const endpointLogs = logs.filter((log) => {
     const logRoute = log.metadata?.route || "unknown";
     const logMethod = log.metadata?.method || "GET";
-    return (
-      new Date(log.timestamp) >= oneDayAgo &&
-      logRoute === route &&
-      logMethod === method
-    );
+    return logRoute === route && logMethod === method;
   });
 
   if (endpointLogs.length === 0) return [];
 
-  // Agrupar por minuto
-  const timeGroups: { [key: string]: number[] } = {};
+  // Agrupar por minuto (incluindo o dia e mês para evitar misturar dias diferentes)
+  const timeGroups: { [key: string]: { latencies: number[]; timestamp: number } } = {};
 
   endpointLogs.forEach((log) => {
-    const timestamp = new Date(log.timestamp);
-    const timeKey = timestamp.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const dateObj = new Date(log.timestamp);
+    const timeKey = `${String(dateObj.getDate()).padStart(2, '0')}/${String(dateObj.getMonth() + 1).padStart(2, '0')} ${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}`;
 
     if (!timeGroups[timeKey]) {
-      timeGroups[timeKey] = [];
+      timeGroups[timeKey] = {
+        latencies: [],
+        timestamp: dateObj.getTime()
+      };
     }
 
     const latency = log.metadata?.durationMs || 0;
     if (latency > 0) {
-      timeGroups[timeKey].push(latency);
+      timeGroups[timeKey].latencies.push(latency);
     }
   });
 
   // Calcular P95 para cada minuto
   const history = Object.entries(timeGroups)
-    .map(([time, latencies]) => {
-      if (latencies.length === 0) return null;
+    .map(([time, data]) => {
+      if (data.latencies.length === 0) return null;
 
-      latencies.sort((a, b) => a - b);
-      const p95Index = Math.ceil(0.95 * latencies.length) - 1;
-      const p95Value = latencies[p95Index] || 0;
+      data.latencies.sort((a, b) => a - b);
+      const p95Index = Math.ceil(0.95 * data.latencies.length) - 1;
+      const p95Value = data.latencies[p95Index] || 0;
 
       return {
         time,
         value: Math.round(p95Value),
+        timestamp: data.timestamp
       };
     })
-    .filter((item): item is TimeSeriesData => item !== null)
-    .sort((a, b) => {
-      try {
-        const timeA = new Date(`1970-01-01 ${a.time}`).getTime();
-        const timeB = new Date(`1970-01-01 ${b.time}`).getTime();
-        return timeA - timeB;
-      } catch {
-        return 0;
-      }
-    });
+    .filter((item): item is { time: string; value: number; timestamp: number } => item !== null)
+    .sort((a, b) => a.timestamp - b.timestamp) // Ordenar de forma cronológica real e segura
+    .map(({ time, value }) => ({ time, value }));
 
   return history;
 };
@@ -335,34 +330,24 @@ export const getEndpointErrorTimeSeries = (
   route: string,
   method: string,
 ): TimeSeriesData[] => {
-  const now = new Date();
-  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-
-  // Filtrar logs do endpoint específico nas últimas 24h
+  // Filtrar logs do endpoint específico (sem limite das últimas 24h do sistema)
   const endpointLogs = logs.filter((log) => {
     const logRoute = log.metadata?.route || "unknown";
     const logMethod = log.metadata?.method || "GET";
-    return (
-      new Date(log.timestamp) >= oneDayAgo &&
-      logRoute === route &&
-      logMethod === method
-    );
+    return logRoute === route && logMethod === method;
   });
 
   if (endpointLogs.length === 0) return [];
 
-  // Agrupar por minuto
-  const timeGroups: { [key: string]: { total: number; errors: number } } = {};
+  // Agrupar por minuto (incluindo o dia e mês para evitar misturar dias diferentes)
+  const timeGroups: { [key: string]: { total: number; errors: number; timestamp: number } } = {};
 
   endpointLogs.forEach((log) => {
-    const timestamp = new Date(log.timestamp);
-    const timeKey = timestamp.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const dateObj = new Date(log.timestamp);
+    const timeKey = `${String(dateObj.getDate()).padStart(2, '0')}/${String(dateObj.getMonth() + 1).padStart(2, '0')} ${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}`;
 
     if (!timeGroups[timeKey]) {
-      timeGroups[timeKey] = { total: 0, errors: 0 };
+      timeGroups[timeKey] = { total: 0, errors: 0, timestamp: dateObj.getTime() };
     }
 
     timeGroups[timeKey].total++;
@@ -374,23 +359,17 @@ export const getEndpointErrorTimeSeries = (
 
   // Calcular taxa de erro para cada minuto
   const history = Object.entries(timeGroups)
-    .map(([time, { total, errors }]) => {
-      const errorRate = total > 0 ? (errors / total) * 100 : 0;
+    .map(([time, data]) => {
+      const errorRate = data.total > 0 ? (data.errors / data.total) * 100 : 0;
 
       return {
         time,
         value: Math.round(errorRate * 100) / 100,
+        timestamp: data.timestamp
       };
     })
-    .sort((a, b) => {
-      try {
-        const timeA = new Date(`1970-01-01 ${a.time}`).getTime();
-        const timeB = new Date(`1970-01-01 ${b.time}`).getTime();
-        return timeA - timeB;
-      } catch {
-        return 0;
-      }
-    });
+    .sort((a, b) => a.timestamp - b.timestamp) // Ordenar de forma cronológica real e segura
+    .map(({ time, value }) => ({ time, value }));
 
   return history;
 };

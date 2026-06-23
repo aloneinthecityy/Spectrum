@@ -111,8 +111,11 @@ export const getRUMMetrics = (logs: Log[]): RUMMetrics => {
 /**
  * Retorna histórico de tempo de carregamento nas últimas 24h
  */
-export const getPageLoadTimeHistory = (logs: Log[]): TimeSeriesData[] => {
-  // Filtrar apenas page-load logs (sem limite de tempo para debug)
+export const getPageLoadTimeHistory = (
+  logs: Log[],
+  timeFilter: string = "24h"
+): TimeSeriesData[] => {
+  // Filtrar apenas page-load logs
   const pageLoadLogs = logs.filter(
     (log) => log.metadata?.type === "page-load"
   );
@@ -124,22 +127,23 @@ export const getPageLoadTimeHistory = (logs: Log[]): TimeSeriesData[] => {
     return [];
   }
 
-  // Agrupar por minuto
+  const showDate = timeFilter === "all" || timeFilter === "24h";
   const timeGroups: { [key: string]: number[] } = {};
 
   pageLoadLogs.forEach((log) => {
     const timestamp = new Date(log.timestamp);
-    const timeKey = timestamp.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const timeKey = showDate 
+      ? `${timestamp.getDate().toString().padStart(2, '0')}/${(timestamp.getMonth() + 1).toString().padStart(2, '0')} ${timestamp.getHours().toString().padStart(2, '0')}:${timestamp.getMinutes().toString().padStart(2, '0')}`
+      : timestamp.toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
 
     if (!timeGroups[timeKey]) {
       timeGroups[timeKey] = [];
     }
 
     const loadTime = log.metadata?.pageLoadTime || 0;
-    console.log('[getPageLoadTimeHistory] Log:', { loadTime, time: timeKey });
     if (loadTime > 0) {
       timeGroups[timeKey].push(loadTime);
     }
@@ -149,7 +153,6 @@ export const getPageLoadTimeHistory = (logs: Log[]): TimeSeriesData[] => {
   const history = Object.entries(timeGroups)
     .map(([time, loadTimes]) => {
       const avgLoadTime = loadTimes.reduce((a, b) => a + b, 0) / loadTimes.length;
-      console.log('[getPageLoadTimeHistory] Agregação:', { time, count: loadTimes.length, avgLoadTime });
       return {
         time,
         value: Math.round(avgLoadTime),
@@ -157,23 +160,39 @@ export const getPageLoadTimeHistory = (logs: Log[]): TimeSeriesData[] => {
     })
     .sort((a, b) => {
       try {
-        const timeA = new Date(`1970-01-01 ${a.time}`).getTime();
-        const timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        let timeA: number;
+        let timeB: number;
+        if (showDate) {
+          const [datePartA, timePartA] = a.time.split(" ");
+          const [dayA, monthA] = datePartA.split("/").map(Number);
+          const [hourA, minuteA] = timePartA.split(":").map(Number);
+          timeA = new Date(2026, monthA - 1, dayA, hourA, minuteA).getTime();
+
+          const [datePartB, timePartB] = b.time.split(" ");
+          const [dayB, monthB] = datePartB.split("/").map(Number);
+          const [hourB, minuteB] = timePartB.split(":").map(Number);
+          timeB = new Date(2026, monthB - 1, dayB, hourB, minuteB).getTime();
+        } else {
+          timeA = new Date(`1970-01-01 ${a.time}`).getTime();
+          timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        }
         return timeA - timeB;
       } catch {
         return 0;
       }
     });
 
-  console.log('[getPageLoadTimeHistory] Retornando', history.length, 'pontos');
   return history;
 };
 
 /**
  * Retorna histórico de TTI nas últimas 24h
  */
-export const getTTIHistory = (logs: Log[]): TimeSeriesData[] => {
-  // Filtrar apenas page-load logs (sem limite de tempo para debug)
+export const getTTIHistory = (
+  logs: Log[],
+  timeFilter: string = "24h"
+): TimeSeriesData[] => {
+  // Filtrar apenas page-load logs
   const pageLoadLogs = logs.filter(
     (log) => log.metadata?.type === "page-load"
   );
@@ -185,22 +204,23 @@ export const getTTIHistory = (logs: Log[]): TimeSeriesData[] => {
     return [];
   }
 
-  // Agrupar por minuto
+  const showDate = timeFilter === "all" || timeFilter === "24h";
   const timeGroups: { [key: string]: number[] } = {};
 
   pageLoadLogs.forEach((log) => {
     const timestamp = new Date(log.timestamp);
-    const timeKey = timestamp.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const timeKey = showDate 
+      ? `${timestamp.getDate().toString().padStart(2, '0')}/${(timestamp.getMonth() + 1).toString().padStart(2, '0')} ${timestamp.getHours().toString().padStart(2, '0')}:${timestamp.getMinutes().toString().padStart(2, '0')}`
+      : timestamp.toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
 
     if (!timeGroups[timeKey]) {
       timeGroups[timeKey] = [];
     }
 
     const tti = log.metadata?.tti || 0;
-    console.log('[getTTIHistory] Log:', { tti, time: timeKey });
     if (tti > 0) {
       timeGroups[timeKey].push(tti);
     }
@@ -210,7 +230,6 @@ export const getTTIHistory = (logs: Log[]): TimeSeriesData[] => {
   const history = Object.entries(timeGroups)
     .map(([time, ttis]) => {
       const avgTTI = ttis.reduce((a, b) => a + b, 0) / ttis.length;
-      console.log('[getTTIHistory] Agregação:', { time, count: ttis.length, avgTTI });
       return {
         time,
         value: Math.round(avgTTI),
@@ -218,38 +237,55 @@ export const getTTIHistory = (logs: Log[]): TimeSeriesData[] => {
     })
     .sort((a, b) => {
       try {
-        const timeA = new Date(`1970-01-01 ${a.time}`).getTime();
-        const timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        let timeA: number;
+        let timeB: number;
+        if (showDate) {
+          const [datePartA, timePartA] = a.time.split(" ");
+          const [dayA, monthA] = datePartA.split("/").map(Number);
+          const [hourA, minuteA] = timePartA.split(":").map(Number);
+          timeA = new Date(2026, monthA - 1, dayA, hourA, minuteA).getTime();
+
+          const [datePartB, timePartB] = b.time.split(" ");
+          const [dayB, monthB] = datePartB.split("/").map(Number);
+          const [hourB, minuteB] = timePartB.split(":").map(Number);
+          timeB = new Date(2026, monthB - 1, dayB, hourB, minuteB).getTime();
+        } else {
+          timeA = new Date(`1970-01-01 ${a.time}`).getTime();
+          timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        }
         return timeA - timeB;
       } catch {
         return 0;
       }
     });
 
-  console.log('[getTTIHistory] Retornando', history.length, 'pontos');
   return history;
 };
 
 /**
  * Retorna histórico de taxa de erro JS nas últimas 24h
  */
-export const getJSErrorRateHistory = (logs: Log[]): TimeSeriesData[] => {
-  // Usar todos os logs (sem limite de tempo para debug)
+export const getJSErrorRateHistory = (
+  logs: Log[],
+  timeFilter: string = "24h"
+): TimeSeriesData[] => {
   const recentLogs = logs;
 
   console.log('[getJSErrorRateHistory] Total logs:', recentLogs.length);
 
   if (recentLogs.length === 0) return [];
 
-  // Agrupar por minuto
+  const showDate = timeFilter === "all" || timeFilter === "24h";
   const timeGroups: { [key: string]: { total: number; errors: number } } = {};
 
   recentLogs.forEach((log) => {
     const timestamp = new Date(log.timestamp);
-    const timeKey = timestamp.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const timeKey = showDate 
+      ? `${timestamp.getDate().toString().padStart(2, '0')}/${(timestamp.getMonth() + 1).toString().padStart(2, '0')} ${timestamp.getHours().toString().padStart(2, '0')}:${timestamp.getMinutes().toString().padStart(2, '0')}`
+      : timestamp.toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
 
     if (!timeGroups[timeKey]) {
       timeGroups[timeKey] = { total: 0, errors: 0 };
@@ -266,7 +302,6 @@ export const getJSErrorRateHistory = (logs: Log[]): TimeSeriesData[] => {
   const history = Object.entries(timeGroups)
     .map(([time, { total, errors }]) => {
       const errorRate = total > 0 ? (errors / total) * 100 : 0;
-      console.log('[getJSErrorRateHistory] Agregação:', { time, total, errors, errorRate });
       return {
         time,
         value: Math.round(errorRate * 100) / 100,
@@ -274,15 +309,28 @@ export const getJSErrorRateHistory = (logs: Log[]): TimeSeriesData[] => {
     })
     .sort((a, b) => {
       try {
-        const timeA = new Date(`1970-01-01 ${a.time}`).getTime();
-        const timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        let timeA: number;
+        let timeB: number;
+        if (showDate) {
+          const [datePartA, timePartA] = a.time.split(" ");
+          const [dayA, monthA] = datePartA.split("/").map(Number);
+          const [hourA, minuteA] = timePartA.split(":").map(Number);
+          timeA = new Date(2026, monthA - 1, dayA, hourA, minuteA).getTime();
+
+          const [datePartB, timePartB] = b.time.split(" ");
+          const [dayB, monthB] = datePartB.split("/").map(Number);
+          const [hourB, minuteB] = timePartB.split(":").map(Number);
+          timeB = new Date(2026, monthB - 1, dayB, hourB, minuteB).getTime();
+        } else {
+          timeA = new Date(`1970-01-01 ${a.time}`).getTime();
+          timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        }
         return timeA - timeB;
       } catch {
         return 0;
       }
     });
 
-  console.log('[getJSErrorRateHistory] Retornando', history.length, 'pontos');
   return history;
 };
 

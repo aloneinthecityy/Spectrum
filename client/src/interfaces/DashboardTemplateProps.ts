@@ -5,7 +5,7 @@ export interface DashboardTemplateProps {
   totalEvents: number;
   errorRate: string;
   p95Latency: string;
-  onTimeFilterChange?: () => void;
+  onTimeFilterChange?: (filter: string) => void;
   totalEventsChange?: number;
   errorRateChange?: number;
   latencyChange?: number;
@@ -20,7 +20,7 @@ export interface HeaderProps {
   projectName: string;
   healthScore: string | number;
   timeFilter: string;
-  onTimeFilterChange?: () => void;
+  onTimeFilterChange?: (filter: string) => void;
 }
 
 export interface KPISectionProps {

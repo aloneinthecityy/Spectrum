@@ -180,7 +180,7 @@ app.post("/ingest", async (req, res) => {
       },
     });
 
-    console.log(`📡 [${level.toUpperCase()}] Recebido de: ${serviceName} (Projeto: ${project.name})`);
+    console.log(`[${level.toUpperCase()}] Recebido de: ${serviceName} (Projeto: ${project.name})`);
 
     res.status(201).json(newLog);
   } catch (error) {
@@ -189,4 +189,4 @@ app.post("/ingest", async (req, res) => {
   }
 });
 
-app.listen(3001, () => console.log(`👻 Spectrum API (Full Mode) rodando!`));
+app.listen(3001, () => console.log(`Spectrum API (Full Mode) rodando!`));

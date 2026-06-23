@@ -157,9 +157,9 @@ const MonitoringAPM = () => {
             className="px-4 py-2 rounded-lg bg-bg border border-border text-text focus:outline-none focus:ring-2 focus:ring-primary"
           >
             <option value="all">Todos os Status</option>
-            <option value="critical">🔴 Crítico</option>
-            <option value="warning">🟡 Alerta</option>
-            <option value="healthy">🟢 Saudável</option>
+            <option value="critical">Crítico</option>
+            <option value="warning">Alerta</option>
+            <option value="healthy">Saudável</option>
           </select>
 
           {/* Ordenação */}

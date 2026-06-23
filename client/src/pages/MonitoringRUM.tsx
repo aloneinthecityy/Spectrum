@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import type { Log } from "../interfaces/DashboardMetrics";
-import { SpectrumBrowser } from "../../../SDKs/sdk-browser/src/index";
+
 import {
   getRUMMetrics,
   getPageLoadTimeHistory,
@@ -18,7 +18,7 @@ import { generateInsights, type Insight } from "../services/insights";
 import { Header } from "../components/organisms";
 import { MetricLineChart } from "../components/organisms/MetricLineChart";
 import { InsightCard } from "../components/organisms/InsightCard";
-import { Activity, Clock, AlertCircle, Smartphone } from "lucide-react";
+import { Activity, Clock, AlertCircle, Smartphone, HelpCircle } from "lucide-react";
 import {
   PieChart,
   Pie,
@@ -41,6 +41,28 @@ const MonitoringRUM = () => {
   const [slowestPages, setSlowestPages] = useState<PageMetrics[]>([]);
   const [deviceBreakdown, setDeviceBreakdown] = useState<any>(null);
 
+  const [showLoadTimeHelp, setShowLoadTimeHelp] = useState(false);
+  const [showTtiHelp, setShowTtiHelp] = useState(false);
+  const [showErrorHelp, setShowErrorHelp] = useState(false);
+
+  const [timeFilter, setTimeFilter] = useState("all");
+
+  const getFilteredLogs = () => {
+    if (timeFilter === "all") return logs;
+    const now = new Date();
+    let limit = now.getTime();
+    if (timeFilter === "15m") {
+      limit -= 15 * 60 * 1000;
+    } else if (timeFilter === "1h") {
+      limit -= 60 * 60 * 1000;
+    } else if (timeFilter === "24h") {
+      limit -= 24 * 60 * 60 * 1000;
+    }
+    return logs.filter((log) => new Date(log.timestamp).getTime() >= limit);
+  };
+
+  const filteredLogs = getFilteredLogs();
+
   console.log('[MonitoringRUM] Montado com projectId:', projectId);
 
   const fetchProjectName = async () => {
@@ -56,14 +78,7 @@ const MonitoringRUM = () => {
         setProjectName(data.name.toUpperCase());
       }
 
-      // Atualizar SDK com a API Key do projeto
-      if (data.apiKey) {
-        console.log('[MonitoringRUM] Atualizando SDK com API Key do projeto');
-        SpectrumBrowser.setConfig({
-          apiKey: data.apiKey,
-          serviceName: data.name
-        });
-      }
+
     } catch (err) {
       console.error("Erro ao buscar nome do projeto", err);
     }
@@ -94,8 +109,8 @@ const MonitoringRUM = () => {
 
   // Calcular métricas RUM
   useEffect(() => {
-    console.log('[MonitoringRUM] Recalculating metrics com', logs.length, 'logs');
-    const rumMetrics = getRUMMetrics(logs);
+    console.log('[MonitoringRUM] Recalculating metrics com', filteredLogs.length, 'logs, filtro:', timeFilter);
+    const rumMetrics = getRUMMetrics(filteredLogs);
     console.log('[MonitoringRUM] Metrics calculadas:', rumMetrics);
     setMetrics(rumMetrics);
 
@@ -103,12 +118,12 @@ const MonitoringRUM = () => {
     const generatedInsights = generateInsights(rumMetrics);
     setInsights(generatedInsights);
 
-    setLoadTimeHistory(getPageLoadTimeHistory(logs));
-    setTTIHistory(getTTIHistory(logs));
-    setErrorRateHistory(getJSErrorRateHistory(logs));
-    setSlowestPages(getSlowestPages(logs));
-    setDeviceBreakdown(getDeviceBreakdown(logs));
-  }, [logs]);
+    setLoadTimeHistory(getPageLoadTimeHistory(filteredLogs, timeFilter));
+    setTTIHistory(getTTIHistory(filteredLogs, timeFilter));
+    setErrorRateHistory(getJSErrorRateHistory(filteredLogs, timeFilter));
+    setSlowestPages(getSlowestPages(filteredLogs));
+    setDeviceBreakdown(getDeviceBreakdown(filteredLogs));
+  }, [logs, timeFilter]);
 
   const getStatusColor = (
     value: number,
@@ -119,14 +134,14 @@ const MonitoringRUM = () => {
     return "bad";
   };
 
-  const getStatusEmoji = (status: "good" | "medium" | "bad") => {
+  const getStatusDot = (status: "good" | "medium" | "bad") => {
     switch (status) {
       case "good":
-        return "🟢";
+        return <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shadow-[0_0_8px_#10b981]" />;
       case "medium":
-        return "🟡";
+        return <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block shadow-[0_0_8px_#f59e0b]" />;
       case "bad":
-        return "🔴";
+        return <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block shadow-[0_0_8px_#ef4444]" />;
     }
   };
 
@@ -160,128 +175,194 @@ const MonitoringRUM = () => {
       <Header
         projectName={projectName}
         healthScore={String(Math.max(0, healthScore))}
-        timeFilter="Últimas 24h"
+        timeFilter={timeFilter}
+        onTimeFilterChange={setTimeFilter}
       />
 
       {/* Cards de Resumo */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 relative z-10">
         {/* Tempo de Carregamento */}
-        <div className="bg-card border border-border rounded-3xl p-6 shadow-xl">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <p className="text-textDim text-sm">Tempo de Carregamento</p>
-              <p className="text-4xl font-bold text-primary mt-2">
-                {metrics?.avgPageLoadTime || 0}
-                <span className="text-lg">ms</span>
+        <div
+          onClick={() => setShowLoadTimeHelp(!showLoadTimeHelp)}
+          className="bg-card border border-border rounded-3xl p-6 shadow-xl cursor-help hover:border-primary/50 hover:bg-card/90 transition-all select-none relative group h-[180px] flex flex-col justify-between"
+        >
+          <HelpCircle className="absolute top-3 right-3 text-textDim/30 group-hover:text-primary transition-colors" size={16} />
+          {showLoadTimeHelp ? (
+            <div className="flex flex-col justify-between h-full">
+              <p className="text-xs font-semibold text-primary">Tempo de Carregamento (P95)</p>
+              <p className="text-[10px] leading-relaxed text-textDim mt-2">
+                O percentil 95 indica o tempo máximo que 95% dos usuários levaram para ter a página totalmente carregada. Útil para identificar lentidões reais.
               </p>
-              <p className="text-xs text-textDim mt-2">(P95)</p>
+              <span className="text-[9px] text-primary/75 mt-auto">Clique para voltar</span>
             </div>
-            <div
-              className="w-12 h-12 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: "var(--color-primary)20" }}
-            >
-              <Clock size={24} style={{ color: "var(--color-primary)" }} />
-            </div>
-          </div>
-          <p className="text-xl mt-4">
-            {getStatusEmoji(loadTimeStatus)}{" "}
-            <span
-              style={{
-                color:
-                  loadTimeStatus === "good"
-                    ? "#10b981"
+          ) : (
+            <div className="flex flex-col justify-between h-full">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-textDim text-sm">Tempo de Carregamento</p>
+                  <p className="text-4xl font-bold text-primary mt-2">
+                    {metrics?.avgPageLoadTime || 0}
+                    <span className="text-lg">ms</span>
+                  </p>
+                  <p className="text-xs text-textDim mt-1">(P95)</p>
+                </div>
+                <div
+                  className="w-12 h-12 rounded-lg flex items-center justify-center"
+                  style={{ backgroundColor: "var(--color-primary)20" }}
+                >
+                  <Clock size={24} style={{ color: "var(--color-primary)" }} />
+                </div>
+              </div>
+              <p className="text-xl flex items-center gap-2">
+                {getStatusDot(loadTimeStatus)}
+                <span
+                  style={{
+                    color:
+                      loadTimeStatus === "good"
+                        ? "#10b981"
+                        : loadTimeStatus === "medium"
+                          ? "#d97706"
+                          : "#dc2626",
+                  }}
+                >
+                  {loadTimeStatus === "good"
+                    ? "Bom"
                     : loadTimeStatus === "medium"
-                      ? "#d97706"
-                      : "#dc2626",
-              }}
-            >
-              {loadTimeStatus === "good"
-                ? "Bom"
-                : loadTimeStatus === "medium"
-                  ? "Médio"
-                  : "Ruim"}
-            </span>
-          </p>
+                      ? "Médio"
+                      : "Ruim"}
+                </span>
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Time to Interactive */}
-        <div className="bg-card border border-border rounded-3xl p-6 shadow-xl">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <p className="text-textDim text-sm">Tempo até Interagir</p>
-              <p className="text-4xl font-bold text-success mt-2">
-                {metrics?.avgTTI || 0}
-                <span className="text-lg">ms</span>
+        <div
+          onClick={() => setShowTtiHelp(!showTtiHelp)}
+          className="bg-card border border-border rounded-3xl p-6 shadow-xl cursor-help hover:border-success/50 hover:bg-card/90 transition-all select-none relative group h-[180px] flex flex-col justify-between"
+        >
+          <HelpCircle className="absolute top-3 right-3 text-textDim/30 group-hover:text-success transition-colors" size={16} />
+          {showTtiHelp ? (
+            <div className="flex flex-col justify-between h-full">
+              <p className="text-xs font-semibold text-success">Tempo até Interagir (TTI)</p>
+              <p className="text-[10px] leading-relaxed text-textDim mt-2">
+                Mede o tempo necessário para que a página esteja carregada e apta a responder de forma rápida e estável a cliques e interações dos usuários.
               </p>
-              <p className="text-xs text-textDim mt-2">(TTI)</p>
+              <span className="text-[9px] text-success/75 mt-auto">Clique para voltar</span>
             </div>
-            <div
-              className="w-12 h-12 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: "var(--color-success)20" }}
-            >
-              <Activity size={24} style={{ color: "var(--color-success)" }} />
-            </div>
-          </div>
-          <p className="text-xl mt-4">
-            {getStatusEmoji(ttiStatus)}{" "}
-            <span
-              style={{
-                color:
-                  ttiStatus === "good"
-                    ? "#10b981"
+          ) : (
+            <div className="flex flex-col justify-between h-full">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-textDim text-sm">Tempo até Interagir</p>
+                  <p className="text-4xl font-bold text-success mt-2">
+                    {metrics?.avgTTI || 0}
+                    <span className="text-lg">ms</span>
+                  </p>
+                  <p className="text-xs text-textDim mt-1">(TTI)</p>
+                </div>
+                <div
+                  className="w-12 h-12 rounded-lg flex items-center justify-center"
+                  style={{ backgroundColor: "var(--color-success)20" }}
+                >
+                  <Activity size={24} style={{ color: "var(--color-success)" }} />
+                </div>
+              </div>
+              <p className="text-xl flex items-center gap-2">
+                {getStatusDot(ttiStatus)}
+                <span
+                  style={{
+                    color:
+                      ttiStatus === "good"
+                        ? "#10b981"
+                        : ttiStatus === "medium"
+                          ? "#d97706"
+                          : "#dc2626",
+                  }}
+                >
+                  {ttiStatus === "good"
+                    ? "Bom"
                     : ttiStatus === "medium"
-                      ? "#d97706"
-                      : "#dc2626",
-              }}
-            >
-              {ttiStatus === "good"
-                ? "Bom"
-                : ttiStatus === "medium"
-                  ? "Médio"
-                  : "Ruim"}
-            </span>
-          </p>
+                      ? "Médio"
+                      : "Ruim"}
+                </span>
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Erros JS */}
-        <div className="bg-card border border-border rounded-3xl p-6 shadow-xl">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <p className="text-textDim text-sm">Erros JavaScript</p>
-              <p className="text-4xl font-bold text-error mt-2">
-                {metrics?.errorRate || 0}
-                <span className="text-lg">%</span>
+        <div
+          onClick={() => setShowErrorHelp(!showErrorHelp)}
+          className="bg-card border border-border rounded-3xl p-6 shadow-xl cursor-help hover:border-error/50 hover:bg-card/90 transition-all select-none relative group h-[180px] flex flex-col justify-between"
+        >
+          <HelpCircle className="absolute top-3 right-3 text-textDim/30 group-hover:text-error transition-colors" size={16} />
+          {showErrorHelp ? (
+            <div className="flex flex-col justify-between h-full">
+              <p className="text-xs font-semibold text-error">Erros JavaScript</p>
+              <p className="text-[10px] leading-relaxed text-textDim mt-2">
+                Representa a taxa percentual de acessos que dispararam algum erro de script JS em tempo de execução no navegador.
               </p>
-              <p className="text-xs text-textDim mt-2">
-                ({metrics?.jsErrorCount || 0} erros)
-              </p>
+              <span className="text-[9px] text-error/75 mt-auto">Clique para voltar</span>
             </div>
-            <div
-              className="w-12 h-12 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: "var(--color-error)20" }}
-            >
-              <AlertCircle size={24} style={{ color: "var(--color-error)" }} />
-            </div>
-          </div>
-          <p className="text-xl mt-4">
-            {getStatusEmoji(errorStatus)}{" "}
-            <span
-              style={{
-                color:
-                  errorStatus === "good"
-                    ? "#10b981"
+          ) : (
+            <div className="flex flex-col justify-between h-full">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-textDim text-sm">Erros JavaScript</p>
+                  <p className="text-4xl font-bold text-error mt-2">
+                    {metrics?.errorRate || 0}
+                    <span className="text-lg">%</span>
+                  </p>
+                  <p className="text-xs text-textDim mt-1">
+                    ({metrics?.jsErrorCount || 0} erros)
+                  </p>
+                </div>
+                <div
+                  className="w-12 h-12 rounded-lg flex items-center justify-center"
+                  style={{ backgroundColor: "var(--color-error)20" }}
+                >
+                  <AlertCircle size={24} style={{ color: "var(--color-error)" }} />
+                </div>
+              </div>
+              <p className="text-xl flex items-center gap-2">
+                {getStatusDot(errorStatus)}
+                <span
+                  style={{
+                    color:
+                      errorStatus === "good"
+                        ? "#10b981"
+                        : errorStatus === "medium"
+                          ? "#d97706"
+                          : "#dc2626",
+                  }}
+                >
+                  {errorStatus === "good"
+                    ? "Bom"
                     : errorStatus === "medium"
-                      ? "#d97706"
-                      : "#dc2626",
-              }}
-            >
-              {errorStatus === "good"
-                ? "Bom"
-                : errorStatus === "medium"
-                  ? "Médio"
-                  : "Ruim"}
-            </span>
-          </p>
+                      ? "Médio"
+                      : "Ruim"}
+                </span>
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Seletor de Período Temporal acima dos Gráficos */}
+      <div className="flex justify-end mb-6 relative z-10">
+        <div className="flex items-center gap-2 bg-card border border-border px-4 py-2 rounded-2xl shadow-md">
+          <span className="text-xs font-semibold text-textDim uppercase tracking-wider">Período:</span>
+          <select
+            value={timeFilter}
+            onChange={(e) => setTimeFilter(e.target.value)}
+            className="bg-bg text-text text-sm font-semibold border-none focus:outline-none cursor-pointer rounded-lg px-2 py-1"
+          >
+            <option value="all">Todo o tempo</option>
+            <option value="24h">Últimas 24h</option>
+            <option value="1h">Última 1h</option>
+            <option value="15m">Últimos 15 min</option>
+          </select>
         </div>
       </div>
 

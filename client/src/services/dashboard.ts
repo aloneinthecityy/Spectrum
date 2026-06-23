@@ -113,25 +113,21 @@ export const calculateTraffic = (logs: Log[]): number => {
  */
 export const getLatencyHistory = (
   logs: Log[],
+  timeFilter: string = "24h"
 ): Array<{ time: string; value: number }> => {
   if (logs.length === 0) return [];
 
-  //Filtrar apenas logs das últimas 24 horas
-  const now = new Date();
-  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const recentLogs = logs.filter((log) => new Date(log.timestamp) >= oneDayAgo);
-
-  if (recentLogs.length === 0) return []; // ← Retorna vazio se sem dados recentes
-
-  // Rest do código...
+  const showDate = timeFilter === "all" || timeFilter === "24h";
   const timeGroups: { [key: string]: number[] } = {};
 
-  recentLogs.forEach((log) => {
+  logs.forEach((log) => {
     const timestamp = new Date(log.timestamp);
-    const timeKey = timestamp.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const timeKey = showDate 
+      ? `${timestamp.getDate().toString().padStart(2, '0')}/${(timestamp.getMonth() + 1).toString().padStart(2, '0')} ${timestamp.getHours().toString().padStart(2, '0')}:${timestamp.getMinutes().toString().padStart(2, '0')}`
+      : timestamp.toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
 
     if (!timeGroups[timeKey]) {
       timeGroups[timeKey] = [];
@@ -143,7 +139,6 @@ export const getLatencyHistory = (
     }
   });
 
-  // Calcular P95 para cada minuto
   const history = Object.entries(timeGroups)
     .map(([time, latencies]) => {
       if (latencies.length === 0) return null;
@@ -160,14 +155,27 @@ export const getLatencyHistory = (
     .filter((item): item is { time: string; value: number } => item !== null)
     .sort((a, b) => {
       try {
-        const timeA = new Date(`1970-01-01 ${a.time}`).getTime();
-        const timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        let timeA: number;
+        let timeB: number;
+        if (showDate) {
+          const [datePartA, timePartA] = a.time.split(" ");
+          const [dayA, monthA] = datePartA.split("/").map(Number);
+          const [hourA, minuteA] = timePartA.split(":").map(Number);
+          timeA = new Date(2026, monthA - 1, dayA, hourA, minuteA).getTime();
+
+          const [datePartB, timePartB] = b.time.split(" ");
+          const [dayB, monthB] = datePartB.split("/").map(Number);
+          const [hourB, minuteB] = timePartB.split(":").map(Number);
+          timeB = new Date(2026, monthB - 1, dayB, hourB, minuteB).getTime();
+        } else {
+          timeA = new Date(`1970-01-01 ${a.time}`).getTime();
+          timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        }
         return timeA - timeB;
       } catch {
         return 0;
       }
-    })
-    .slice(-1440); // Últimas 24 horas (1440 minutos)
+    });
 
   return history;
 };
@@ -177,25 +185,21 @@ export const getLatencyHistory = (
  */
 export const getErrorRateHistory = (
   logs: Log[],
+  timeFilter: string = "24h"
 ): Array<{ time: string; value: number }> => {
   if (logs.length === 0) return [];
 
-  // Filtrar apenas logs das últimas 24 horas
-  const now = new Date();
-  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const recentLogs = logs.filter((log) => new Date(log.timestamp) >= oneDayAgo);
-
-  if (recentLogs.length === 0) return []; // ← Retorna vazio se sem dados recentes
-
-  // Agrupar logs por minuto
+  const showDate = timeFilter === "all" || timeFilter === "24h";
   const timeGroups: { [key: string]: { total: number; errors: number } } = {};
 
-  recentLogs.forEach((log) => {
+  logs.forEach((log) => {
     const timestamp = new Date(log.timestamp);
-    const timeKey = timestamp.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const timeKey = showDate 
+      ? `${timestamp.getDate().toString().padStart(2, '0')}/${(timestamp.getMonth() + 1).toString().padStart(2, '0')} ${timestamp.getHours().toString().padStart(2, '0')}:${timestamp.getMinutes().toString().padStart(2, '0')}`
+      : timestamp.toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
 
     if (!timeGroups[timeKey]) {
       timeGroups[timeKey] = { total: 0, errors: 0 };
@@ -208,26 +212,38 @@ export const getErrorRateHistory = (
     }
   });
 
-  // Calcular taxa de erro para cada minuto
   const history = Object.entries(timeGroups)
     .map(([time, { total, errors }]) => {
       const errorRate = total > 0 ? (errors / total) * 100 : 0;
 
       return {
         time,
-        value: Math.round(errorRate * 100) / 100, // 2 casas decimais
+        value: Math.round(errorRate * 100) / 100,
       };
     })
     .sort((a, b) => {
       try {
-        const timeA = new Date(`1970-01-01 ${a.time}`).getTime();
-        const timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        let timeA: number;
+        let timeB: number;
+        if (showDate) {
+          const [datePartA, timePartA] = a.time.split(" ");
+          const [dayA, monthA] = datePartA.split("/").map(Number);
+          const [hourA, minuteA] = timePartA.split(":").map(Number);
+          timeA = new Date(2026, monthA - 1, dayA, hourA, minuteA).getTime();
+
+          const [datePartB, timePartB] = b.time.split(" ");
+          const [dayB, monthB] = datePartB.split("/").map(Number);
+          const [hourB, minuteB] = timePartB.split(":").map(Number);
+          timeB = new Date(2026, monthB - 1, dayB, hourB, minuteB).getTime();
+        } else {
+          timeA = new Date(`1970-01-01 ${a.time}`).getTime();
+          timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        }
         return timeA - timeB;
       } catch {
         return 0;
       }
-    })
-    .slice(-1440); // Últimas 24 horas (1440 minutos)
+    });
 
   return history;
 };
@@ -237,25 +253,21 @@ export const getErrorRateHistory = (
  */
 export const getTrafficHistory = (
   logs: Log[],
+  timeFilter: string = "24h"
 ): Array<{ time: string; value: number }> => {
   if (logs.length === 0) return [];
 
-  // Filtrar apenas logs das últimas 24 horas
-  const now = new Date();
-  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const recentLogs = logs.filter((log) => new Date(log.timestamp) >= oneDayAgo);
-
-  if (recentLogs.length === 0) return []; // ← Retorna vazio se sem dados recentes
-
-  // Agrupar logs por minuto
+  const showDate = timeFilter === "all" || timeFilter === "24h";
   const timeGroups: { [key: string]: number } = {};
 
-  recentLogs.forEach((log) => {
+  logs.forEach((log) => {
     const timestamp = new Date(log.timestamp);
-    const timeKey = timestamp.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const timeKey = showDate 
+      ? `${timestamp.getDate().toString().padStart(2, '0')}/${(timestamp.getMonth() + 1).toString().padStart(2, '0')} ${timestamp.getHours().toString().padStart(2, '0')}:${timestamp.getMinutes().toString().padStart(2, '0')}`
+      : timestamp.toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
 
     if (!timeGroups[timeKey]) {
       timeGroups[timeKey] = 0;
@@ -264,7 +276,6 @@ export const getTrafficHistory = (
     timeGroups[timeKey]++;
   });
 
-  // Converter para array
   const history = Object.entries(timeGroups)
     .map(([time, count]) => ({
       time,
@@ -272,14 +283,27 @@ export const getTrafficHistory = (
     }))
     .sort((a, b) => {
       try {
-        const timeA = new Date(`1970-01-01 ${a.time}`).getTime();
-        const timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        let timeA: number;
+        let timeB: number;
+        if (showDate) {
+          const [datePartA, timePartA] = a.time.split(" ");
+          const [dayA, monthA] = datePartA.split("/").map(Number);
+          const [hourA, minuteA] = timePartA.split(":").map(Number);
+          timeA = new Date(2026, monthA - 1, dayA, hourA, minuteA).getTime();
+
+          const [datePartB, timePartB] = b.time.split(" ");
+          const [dayB, monthB] = datePartB.split("/").map(Number);
+          const [hourB, minuteB] = timePartB.split(":").map(Number);
+          timeB = new Date(2026, monthB - 1, dayB, hourB, minuteB).getTime();
+        } else {
+          timeA = new Date(`1970-01-01 ${a.time}`).getTime();
+          timeB = new Date(`1970-01-01 ${b.time}`).getTime();
+        }
         return timeA - timeB;
       } catch {
         return 0;
       }
-    })
-    .slice(-1440); // Últimas 24 horas (1440 minutos)
+    });
 
   return history;
 };

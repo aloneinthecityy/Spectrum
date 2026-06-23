@@ -1,4 +1,3 @@
-import React from "react";
 import { Activity, AlertTriangle, Zap, BarChart3 } from "lucide-react";
 import type { KPISectionProps } from "../../interfaces/DashboardTemplateProps";
 import { KPICard } from "../molecules/KPICard";
@@ -28,6 +27,7 @@ export const KPISection = ({
           isPositive: totalEventsChange > 0, // Mais eventos = bom
         }}
         icon={Activity}
+        explanation="Total de TODOS OS LOGS coletados nesse projeto e processados pelo Spectrum. Serve como métrica básica de volume."
       />
       <KPICard
         title="Taxa de Erro"
@@ -37,6 +37,7 @@ export const KPISection = ({
           isPositive: errorRateChange < 0, // Menos erro = bom
         }}
         icon={AlertTriangle}
+        explanation="Proporção de requisições que retornaram com severidade ERROR sobre o total no período. Mede a estabilidade geral."
       />
       <KPICard
         title="Latência (P95)"
@@ -46,6 +47,7 @@ export const KPISection = ({
           isPositive: latencyChange < 0, // Menos latência = bom
         }}
         icon={Zap}
+        explanation="Tempo máximo de resposta de 95% das requisições. O percentil 95 (P95) é a métrica padrão da indústria de observabilidade."
       />
       <KPICard
         title="Tráfego (requests no último minuto)"
@@ -55,6 +57,7 @@ export const KPISection = ({
           isPositive: traffic > 0, // Mais tráfego geralmente é bom, mas depende do contexto
         }}
         icon={BarChart3}
+        explanation="Mede a taxa de transferência instantânea, contando o volume total de acessos recebidos no último minuto de atividade."
        />
     </div>
   );

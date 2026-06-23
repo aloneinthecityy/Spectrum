@@ -1,4 +1,5 @@
 import type { Insight } from "../../services/insights";
+import { CheckCircle2, AlertTriangle, AlertOctagon, Lightbulb } from 'lucide-react';
 
 interface InsightCardProps {
   insight: Insight;
@@ -26,15 +27,19 @@ export function InsightCard({ insight }: InsightCardProps) {
     },
   };
 
-  const colors = severityColors[insight.severity];
+  const colors = severityColors[insight.severity] || severityColors.warning;
 
   return (
     <div
-      className={`${colors.bg} border ${colors.border} rounded-2xl p-5 mb-4 backdrop-blur-sm`}
+      className={`p-5 rounded-3xl border ${colors.bg} ${colors.border} transition-all duration-300 hover:shadow-lg`}
     >
       <div className="flex items-start gap-4">
         {/* Icon */}
-        <div className="text-3xl shrink-0 pt-1">{insight.icon}</div>
+        <div className="shrink-0 pt-1">
+          {insight.severity === 'success' && <CheckCircle2 className="text-emerald-500" size={24} />}
+          {insight.severity === 'warning' && <AlertTriangle className="text-amber-500" size={24} />}
+          {insight.severity === 'critical' && <AlertOctagon className="text-red-500" size={24} />}
+        </div>
 
         {/* Content */}
         <div className="flex-1 min-w-0">
@@ -44,8 +49,9 @@ export function InsightCard({ insight }: InsightCardProps) {
           <p className="text-textDim text-sm mb-2">{insight.description}</p>
 
           {insight.recommendation && (
-            <div className={`${colors.text} text-xs italic bg-black/20 rounded px-3 py-2 mt-2`}>
-              💡 <strong>Recomendação:</strong> {insight.recommendation}
+            <div className={`${colors.text} text-xs bg-black/20 rounded px-3 py-2 mt-2 flex items-center gap-1.5`}>
+              <Lightbulb size={12} className="shrink-0" />
+              <span><strong>Recomendação:</strong> {insight.recommendation}</span>
             </div>
           )}
         </div>

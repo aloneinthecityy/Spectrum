@@ -44,6 +44,23 @@ export const DashboardTemplate = ({
         traffic={traffic || 0}
       />
 
+      {/* Seletor de Período Temporal acima dos Gráficos */}
+      <div className="flex justify-end mb-6 relative z-10">
+        <div className="flex items-center gap-2 bg-card border border-border px-4 py-2 rounded-2xl shadow-md">
+          <span className="text-xs font-semibold text-textDim uppercase tracking-wider">Período:</span>
+          <select
+            value={timeFilter}
+            onChange={(e) => onTimeFilterChange?.(e.target.value)}
+            className="bg-bg text-text text-sm font-semibold border-none focus:outline-none cursor-pointer rounded-lg px-2 py-1"
+          >
+            <option value="all">Todo o tempo</option>
+            <option value="24h">Últimas 24h</option>
+            <option value="1h">Última 1h</option>
+            <option value="15m">Últimos 15 min</option>
+          </select>
+        </div>
+      </div>
+
       {/* Grid com 3 gráficos */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-12 relative z-10">
         {/* Gráfico de Latência */}

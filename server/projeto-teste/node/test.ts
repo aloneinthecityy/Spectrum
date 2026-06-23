@@ -28,7 +28,8 @@ app.get('/produtos', (req, res) => {
       type: "http-error",
       route: '/produtos',
       statusCode: 500,
-      durationMs: duration
+      durationMs: duration,
+      stack: new Error("Erro ao buscar produtos - conexão instável").stack
     });
     res.json([{ id: 1, nome: 'Notebook' }]);
   }, 200);
@@ -44,7 +45,8 @@ app.get('/users/:id', (req, res) => {
       type: "database-error",
       userId: req.params.id,
       durationMs: duration,
-      error: "Connection timeout"
+      error: "Connection timeout",
+      stack: new Error("Falha ao recuperar dados do usuário").stack
     });
     res.json({ id: req.params.id, name: 'João Silva' });
   }, 150);
@@ -72,8 +74,26 @@ app.get('/api/data', (req, res) => {
   }, 100);
 });
 
+app.get('/info', (req, res) => {
+  logger.info("Acesso à rota de informações gerais", {
+    type: "route-info",
+    ip: req.ip,
+    userAgent: req.headers['user-agent']
+  });
+  res.json({ status: "success", message: "Log de INFO registrado." });
+});
 
-console.log("🚀 Iniciando testes de latência...\n");
+app.get('/warning', (req, res) => {
+  logger.warn("Acesso à rota de teste com comportamento de warning", {
+    type: "route-warning",
+    ip: req.ip,
+    details: "Aviso de teste simulado via rota HTTP"
+  });
+  res.json({ status: "warning", message: "Log de WARNING registrado." });
+});
+
+
+console.log("Iniciando testes de latência...\n");
 
 // Função auxiliar para simular requisições apenas com latência
 const simulateRequest = (route: string, method: string, durationMs: number, statusCode: number = 200) => {
@@ -103,7 +123,29 @@ const simulateRequestWithError = (route: string, method: string, durationMs: num
     type: errorType,
     route,
     durationMs,
-    method
+    method,
+    stack: new Error(errorMsg).stack
+  });
+};
+
+// Função para simular requisições com LATÊNCIA + ALERTA (Warning)
+const simulateRequestWithWarning = (route: string, method: string, durationMs: number, warnMsg: string, warnType: string) => {
+  // Registrar latência
+  logger.info(`Metrica de Performance: ${method} ${route}`, {
+    type: "http-metric",
+    method,
+    route,
+    statusCode: 200,
+    durationMs,
+    ip: "127.0.0.1"
+  });
+  // Registrar alerta/warning
+  logger.warn(warnMsg, {
+    type: warnType,
+    route,
+    durationMs,
+    method,
+    threshold: 250
   });
 };
 
@@ -129,11 +171,65 @@ const runLatencyTests = async () => {
   simulateRequestWithError('/checkout', 'POST', 3755, "Erro no checkout - timeout no gateway", "gateway-timeout");
   simulateRequestWithError('/checkout', 'POST', 3370, "Erro no checkout - inventário indisponível", "inventory-error");
 
-  console.log("Teste 5: Mais trafego simulado (Misto)");
+  console.log("Teste 5: Alertas e Avisos de Operação (Warnings)");
+  simulateRequestWithWarning('/checkout', 'POST', 280, "Latência no Gateway de Pagamento acima do threshold", "gateway-slowdown");
+  simulateRequestWithWarning('/produtos', 'GET', 320, "Tempo de resposta do banco acima do limite esperado", "database-slowdown");
+  logger.warn("Consumo de CPU elevado no servidor principal", {
+    type: "system-warning",
+    cpuUsage: "87%",
+    memoryUsage: "72%"
+  });
+  logger.warn("Tentativas repetidas de login mal-sucedidas no IP 192.168.1.105", {
+    type: "auth-warning",
+    attempts: 5,
+    targetUser: "admin"
+  });
+  logger.warn("Conexão com serviço de e-mail lenta (tempo limite excedido parcialmente)", {
+    type: "service-warning",
+    service: "SendGrid",
+    latencyMs: 1250
+  });
+  logger.warn("Espaço em disco abaixo de 15% na partição /var/log", {
+    type: "storage-warning",
+    freeSpaceGb: 14.2,
+    percentFree: 14.2
+  });
+  simulateRequestWithWarning('/api/data', 'GET', 290, "Retorno da API com tamanho acima do normal", "payload-warning");
+
+  console.log("Teste 6: Informações de Operação do Sistema (Info)");
+  logger.info("Conectado ao banco de dados principal com sucesso", {
+    type: "system-info",
+    host: "db.spectrum.internal",
+    port: 5432
+  });
+  logger.info("Usuário realizou login com sucesso", {
+    type: "auth-info",
+    userId: "usr_99812",
+    role: "operator"
+  });
+  logger.info("Job agendado de backup do banco de dados concluído", {
+    type: "cron-info",
+    durationMs: 4500,
+    backupSizeMb: 124
+  });
+  logger.info("Nova assinatura de plano premium detectada", {
+    type: "billing-info",
+    plan: "premium_annual",
+    userId: "usr_48210"
+  });
+  logger.info("Cache de produtos invalidado e reconstruído com sucesso", {
+    type: "cache-info",
+    keysInvalidated: 150,
+    durationMs: 120
+  });
+  simulateRequest('/dashboard', 'GET', 110, 200);
+
+  console.log("Teste 7: Mais trafego simulado (Misto)");
   for (let i = 0; i < 5; i++) {
     simulateRequest('/api/data', 'GET', 1470 + Math.random() * 30, 200);
     simulateRequestWithError('/produtos', 'GET', 2540 + Math.random() * 50, "Erro em produtos", "api-error");
     simulateRequestWithError('/users/1', 'GET', 2600 + Math.random() * 40, "Erro em users", "api-error");
+    simulateRequestWithWarning('/checkout', 'POST', 270 + Math.random() * 20, "Alerta de latência no checkout", "performance-warning");
   }
 
   console.log("\nTodos os testes completados!");
